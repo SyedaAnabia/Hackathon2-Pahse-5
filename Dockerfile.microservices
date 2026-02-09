@@ -1,0 +1,12 @@
+FROM todo-backend:latest
+
+# Copy the microservices from the host
+COPY backend/microservices /app/backend/microservices
+
+WORKDIR /app
+
+# Install additional dependencies required by microservices
+RUN pip install aiokafka
+
+# Make sure all dependencies from the original requirements are still available
+RUN pip install -r requirements.txt

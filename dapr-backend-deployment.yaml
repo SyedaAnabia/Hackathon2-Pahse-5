@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-backend-dapr
+  labels:
+    app: todo-backend-dapr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo-backend-dapr
+  template:
+    metadata:
+      labels:
+        app: todo-backend-dapr
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "todo-backend"
+        dapr.io/app-port: "8000"
+        dapr.io/config: ""
+        dapr.io/log-as-json: "true"
+    spec:
+      containers:
+      - name: todo-backend
+        image: todo-backend-with-microservices:latest
+        imagePullPolicy: Never
+        command: ["python", "-m", "uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+        ports:
+        - containerPort: 8000
+        env:
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka-service.kafka.svc.cluster.local:9092"
+        - name: DATABASE_URL
+          value: "sqlite:///./todo_app.db"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-backend-service
+spec:
+  selector:
+    app: todo-backend-dapr
+  ports:
+    - protocol: TCP
+      port: 8000
+      targetPort: 8000
+  type: ClusterIP

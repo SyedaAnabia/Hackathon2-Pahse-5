@@ -1,0 +1,81 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: todo-app
+---
+# Backend Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-backend
+  namespace: todo-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo-backend
+  template:
+    metadata:
+      labels:
+        app: todo-backend
+    spec:
+      containers:
+        - name: todo-backend
+          image: todo-backend:latest
+          ports:
+            - containerPort: 8000
+---
+# Backend Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-backend-service
+  namespace: todo-app
+spec:
+  type: NodePort
+  selector:
+    app: todo-backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 30080
+---
+# Frontend Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-frontend
+  namespace: todo-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo-frontend
+  template:
+    metadata:
+      labels:
+        app: todo-frontend
+    spec:
+      containers:
+        - name: todo-frontend
+          image: todo-frontend:latest
+          env:
+            - name: REACT_APP_BACKEND_URL
+              value: "http://todo-backend-service:8000"
+          ports:
+            - containerPort: 3000
+---
+# Frontend Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-frontend-service
+  namespace: todo-app
+spec:
+  type: NodePort
+  selector:
+    app: todo-frontend
+  ports:
+    - port: 3000
+      targetPort: 3000
+      nodePort: 30030

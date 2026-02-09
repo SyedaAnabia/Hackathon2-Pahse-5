@@ -1,0 +1,39 @@
+Thank you for installing {{ .Chart.Name }}.
+
+Your Todo application has been deployed with:
+
+1. Frontend Service: {{ include "todo-chatbot.fullname" . }}-frontend-service
+   Port: {{ .Values.frontend.service.port }}
+
+2. Backend Service: {{ include "todo-chatbot.fullname" . }}-backend-service
+   Port: {{ .Values.backend.service.port }}
+
+To access your application:
+
+{{- if .Values.ingress.enabled }}
+  You can access your frontend at:
+  {{- range $host := .Values.ingress.hosts }}
+    http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}{{ if (index $host.paths 0).path }}{{ (index $host.paths 0).path }}{{ end }}
+  {{- end }}
+{{- else if contains "NodePort" .Values.frontend.service.type }}
+  export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "todo-chatbot.fullname" . }}-frontend-service)
+  export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo http://$NODE_IP:$NODE_PORT
+{{- else if contains "LoadBalancer" .Values.frontend.service.type }}
+  NOTE: It may take a few minutes for the LoadBalancer IP to be available.
+  You can watch the status by running 'kubectl get --namespace {{ .Release.Namespace }} svc -w {{ include "todo-chatbot.fullname" . }}-frontend-service'
+  export SERVICE_IP=$(kubectl get svc --namespace {{ .Release.Namespace }} {{ include "todo-chatbot.fullname" . }}-frontend-service --template "{{"{{ range (index .status.loadBalancer.ingress 0) }}{{.}}{{ end }}"}}")
+  echo http://$SERVICE_IP:{{ .Values.frontend.service.port }}
+{{- else if contains "ClusterIP" .Values.frontend.service.type }}
+  You can access your frontend from within the cluster using:
+  {{ include "todo-chatbot.fullname" . }}-frontend-service.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.frontend.service.port }}
+
+  Or using port forwarding:
+  kubectl port-forward --namespace {{ .Release.Namespace }} svc/{{ include "todo-chatbot.fullname" . }}-frontend-service {{ .Values.frontend.service.port }}:{{ .Values.frontend.service.port }}
+{{- end }}
+
+The backend API is available at:
+{{ include "todo-chatbot.fullname" . }}-backend-service.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.backend.service.port }}
+
+For local development with Minikube, you can use:
+minikube service {{ include "todo-chatbot.fullname" . }}-frontend-service --namespace {{ .Release.Namespace }}

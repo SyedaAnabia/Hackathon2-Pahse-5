@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-frontend-dapr
+  labels:
+    app: todo-frontend-dapr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo-frontend-dapr
+  template:
+    metadata:
+      labels:
+        app: todo-frontend-dapr
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "todo-frontend"
+        dapr.io/app-port: "3000"
+        dapr.io/config: "dapr-config"
+        dapr.io/log-as-json: "true"
+    spec:
+      containers:
+      - name: todo-frontend
+        image: todo-frontend:latest
+        ports:
+        - containerPort: 3000
+        env:
+        - name: NEXT_PUBLIC_API_BASE_URL
+          value: "http://todo-app-backend-service:8000"
+        - name: NEXT_PUBLIC_API_URL
+          value: "http://todo-app-backend-service:8000"
+        - name: NEXT_PUBLIC_USE_MOCK_AUTH
+          value: "false"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-frontend-service
+spec:
+  selector:
+    app: todo-frontend-dapr
+  ports:
+    - protocol: TCP
+      port: 3000
+      targetPort: 3000
+  type: LoadBalancer

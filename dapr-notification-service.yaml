@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service-dapr
+  labels:
+    app: notification-service-dapr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service-dapr
+  template:
+    metadata:
+      labels:
+        app: notification-service-dapr
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "notification-service"
+        dapr.io/config: "dapr-config"
+        dapr.io/log-as-json: "true"
+    spec:
+      containers:
+      - name: notification-service
+        image: todo-backend-with-microservices:latest
+        imagePullPolicy: Never
+        command: ["python", "backend/microservices/notification_service/main.py"]
+        env:
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka-service.kafka.svc.cluster.local:9092"
+        - name: SMTP_HOST
+          value: "smtp.gmail.com"
+        - name: SMTP_PORT
+          value: "587"
+---
+apiVersion: dapr.io/v1alpha1
+kind: Subscription
+metadata:
+  name: notification-subscription
+spec:
+  topic: "notifications"
+  route: "/notify"
+  pubsubname: "kafka-pubsub"
+  metadata:
+    rawPayload: "true"

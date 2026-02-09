@@ -1,0 +1,13 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Copy requirements from the parent backend directory
+COPY ../requirements.txt .
+RUN pip install -r requirements.txt
+
+COPY . .
+
+EXPOSE 8001
+
+CMD ["python", "main.py"]

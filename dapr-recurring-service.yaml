@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recurring-task-service-dapr
+  labels:
+    app: recurring-task-service-dapr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: recurring-task-service-dapr
+  template:
+    metadata:
+      labels:
+        app: recurring-task-service-dapr
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "recurring-task-service"
+        dapr.io/config: "dapr-config"
+        dapr.io/log-as-json: "true"
+    spec:
+      containers:
+      - name: recurring-task-service
+        image: todo-backend-with-microservices:latest
+        imagePullPolicy: Never
+        command: ["python", "backend/microservices/recurring_task_service/main.py"]
+        env:
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka-service.kafka.svc.cluster.local:9092"
+        - name: DATABASE_URL
+          value: "sqlite:///./todo_app.db"
+---
+apiVersion: dapr.io/v1alpha1
+kind: Subscription
+metadata:
+  name: recurring-task-subscription
+spec:
+  topic: "task-events"
+  route: "/process"
+  pubsubname: "kafka-pubsub"
+  metadata:
+    rawPayload: "true"

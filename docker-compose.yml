@@ -1,0 +1,142 @@
+version: '3.8'
+
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:latest
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - todo-network
+
+  kafka:
+    image: confluentinc/cp-kafka:latest
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_PROCESS_ROLES: broker
+      KAFKA_CONTROLLER_QUORUM_VOTERS: ""
+    networks:
+      - todo-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: todo-backend:latest
+    container_name: todo-backend-container
+    ports:
+      - "8000:8000"
+    networks:
+      - todo-network
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ALLOWED_ORIGINS=http://localhost:3001,http://host.docker.internal:3001
+      - DATABASE_URL=sqlite:///./todo_app.db
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    depends_on:
+      - kafka
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: todo-frontend:latest
+    container_name: todo-frontend-container
+    ports:
+      - "3001:3000"
+    environment:
+      - NEXT_PUBLIC_API_BASE_URL=http://host.docker.internal:8000
+      - NEXT_PUBLIC_API_URL=http://host.docker.internal:8000
+      - NEXT_PUBLIC_USE_MOCK_AUTH=false
+    depends_on:
+      - backend
+    networks:
+      - todo-network
+
+  recurring-task-service:
+    build:
+      context: .
+      dockerfile: backend/microservices/recurring_task_service/Dockerfile
+    image: recurring-task-service:latest
+    container_name: recurring-task-service-container
+    networks:
+      - todo-network
+    environment:
+      - DATABASE_URL=sqlite:///./todo_app.db
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - kafka
+      - backend
+      - redis
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: backend/microservices/notification_service/Dockerfile
+    image: notification-service:latest
+    container_name: notification-service-container
+    networks:
+      - todo-network
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - SMTP_HOST=smtp.gmail.com
+      - SMTP_PORT=587
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+    depends_on:
+      - kafka
+
+  audit-service:
+    build:
+      context: .
+      dockerfile: backend/microservices/audit_service/Dockerfile
+    image: audit-service:latest
+    container_name: audit-service-container
+    networks:
+      - todo-network
+    environment:
+      - DATABASE_URL=sqlite:///./todo_app.db
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    depends_on:
+      - kafka
+      - backend
+
+  websocket-service:
+    build:
+      context: .
+      dockerfile: backend/microservices/websocket_service/Dockerfile
+    image: websocket-service:latest
+    container_name: websocket-service-container
+    ports:
+      - "8001:8001"
+    networks:
+      - todo-network
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - PORT=8001
+    depends_on:
+      - kafka
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - todo-network
+
+networks:
+  todo-network:
+    driver: bridge
